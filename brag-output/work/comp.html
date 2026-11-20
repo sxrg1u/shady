@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  :root{ --bg:#161A24; --ink:#F4F5F8; --sun:#F4CF63; --sun2:#F2B63A; --shade:#3F4C6B; --stay:#8E9CC2;
+    --display:"Unbounded",sans-serif; --mono:"JetBrains Mono",monospace; --body:"Atkinson Hyperlegible",sans-serif; }
+  html,body{margin:0;background:var(--bg)}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);font-family:var(--body);color:var(--ink)}
+  #glow{position:absolute;width:1800px;height:1800px;left:1100px;top:-1100px;border-radius:50%;
+    background:radial-gradient(circle,rgba(244,207,99,.22),rgba(244,207,99,.06) 40%,transparent 65%)}
+  #grid{position:absolute;inset:0;opacity:.05;
+    background-image:linear-gradient(var(--ink) 1px,transparent 1px),linear-gradient(90deg,var(--ink) 1px,transparent 1px);background-size:80px 80px}
+  #box{position:absolute;left:980px;top:120px;width:840px;height:840px;border-radius:30px;overflow:hidden;
+    box-shadow:0 40px 120px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.08);background:#000}
+  #box img{width:100%;height:100%;display:block}
+  #tag{position:absolute;left:980px;top:982px;font:700 26px/1 var(--mono);letter-spacing:.14em;color:var(--stay)}
+  .txt{position:absolute;left:130px;width:800px}
+  .big{font:800 96px/1.08 var(--display);letter-spacing:-.01em}
+  .mid{font:700 62px/1.2 var(--body)}
+  .sun{color:var(--sun)}
+  #logo{position:absolute;left:0;right:0;text-align:center}
+  #logo .stay{font:800 120px/1 var(--display);color:var(--stay)}
+  #logo .shady{font:800 300px/1 var(--display);color:var(--ink);margin-top:-10px}
+  #logo .tagline{font:700 70px/1.2 var(--body);color:var(--sun);margin-top:34px}
+  #logo .free{font:700 70px/1.2 var(--body);color:var(--ink);margin-top:40px}
+  #logo .url{display:inline-block;margin-top:34px;padding:22px 44px;border-radius:999px;background:var(--sun);color:#141821;font:700 56px/1 var(--mono)}
+  #ghost{position:absolute}
+  #wipe{position:absolute;top:0;left:0;width:3200px;height:1080px;background:linear-gradient(90deg,#2A3350,var(--shade) 50%,#2A3350);transform-origin:0 50%}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div><div id="grid"></div>
+  <div id="box"><img id="frame"></div>
+  <div id="tag"></div>
+  <div class="txt" id="t1"></div>
+  <div class="txt" id="t2"></div>
+  <div class="txt" id="t3"></div>
+  <div id="logo">
+    <svg id="lghost" width="150" height="150" viewBox="26 26 30 30"><path d="M28 52Q27 30 41 30Q55 30 54 52Q49.7 57.5 45.3 52Q41 57.5 36.7 52Q32.3 57.5 28 52Z" fill="#0B0E15"/><circle cx="36.5" cy="40.5" r="3" fill="#F4F6FA"/><circle cx="45.5" cy="40.5" r="3" fill="#F4F6FA"/></svg>
+    <div class="stay">Stay</div><div class="shady" id="shady">Shady</div>
+    <div class="tagline" id="l1"></div><div class="free" id="l2"></div><div><span class="url" id="l3">sxrg1u.github.io/shady</span></div>
+  </div>
+  <div id="wipe"></div>
+</div>
+<script>
+// Jedes Bild ist eine reine Funktion der Zeit t (Sekunden). 120 BPM: Schlag = 0,5 s.
+const FPS = 30;
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const easeIO = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+// Einblenden: von unten, mit Ausblenden zum Ende
+function show(el, t, tin, tout, dy = 40) {
+  const a = easeOut((t - tin) / .35), b = tout == null ? 0 : easeOut((t - tout) / .2);
+  el.style.opacity = a * (1 - b);
+  el.style.transform = `translateY(${(1 - a) * dy - b * 20}px)`;
+}
+const MAPS = [['garden', 'GARTEN'], ['roof', 'DACH'], ['cellar', 'KELLER'], ['fair', 'JAHRMARKT'],
+  ['ship', 'SCHIFFSDECK'], ['moon', 'MOND'], ['city', 'STADT BEI NACHT'], ['mirror', 'SPIEGELSAAL']];
+const CUTS = [3, 5, 9, 13, 16];
+
+// Welches Spielbild zur Zeit t gehört
+function clipAt(t) {
+  const f = Math.round(t * FPS);
+  if (t < 3) return ['hook', f, 'EINE SÄULE · DIE SONNE WIRD SCHNELLER'];
+  if (t < 5) return null;
+  if (t < 9) { const i = Math.floor((t - 5) / .5); return ['map-' + MAPS[i][0], f - Math.round((5 + i * .5) * FPS), MAPS[i][1]]; }
+  if (t < 11) return ['boss-eater', f - 270, 'BOSS · SCHATTENFRESSER'];
+  if (t < 13) return ['boss-dusk', f - 330, 'BOSS · NACHTMAHR'];
+  if (t < 14.5) return ['chaos', f - 390, 'CHAOS-RAD · FARBCHAOS'];
+  if (t < 16) return ['royale', f - 435, 'MEHRSPIELER · BATTLE ROYALE'];
+  return null;
+}
+
+let lastSrc = '';
+async function render(t) {
+  const c = clipAt(t), box = $('box'), tag = $('tag');
+  box.classList.toggle('hide', !c); tag.classList.toggle('hide', !c);
+  if (c) {
+    const src = `clips/${c[0]}/${String(c[1]).padStart(4, '0')}.png`;
+    if (src !== lastSrc) { $('frame').src = src; lastSrc = src; await $('frame').decode(); }
+    tag.textContent = c[2];
+    // kleiner Stoss bei jedem Schnitt auf dem Schlag
+    const beatStart = (t >= 5 && t < 9) ? 5 + Math.floor((t - 5) / .5) * .5 : [3 - 3, 9, 11, 13, 14.5].filter(x => x <= t).pop();
+    const k = 1 - easeOut((t - beatStart) / .25);
+    const enter = easeOut((t - (t < 3 ? 0 : CUTS.filter(x => x <= t).pop())) / .45);
+    box.style.transform = `scale(${1 + k * .025}) translateX(${(1 - enter) * 120}px)`;
+    box.style.opacity = t < 3 ? easeOut(t / .3) : 1;
+    tag.style.opacity = enter;
+  }
+
+  // Texte je Szene
+  const t1 = $('t1'), t2 = $('t2'), t3 = $('t3'), logo = $('logo');
+  [t1, t2, t3].forEach(e => { e.style.opacity = 0; });
+  logo.style.opacity = 0;
+  const setT = (el, cls, html, top) => { el.className = 'txt ' + cls; el.innerHTML = html; el.style.top = top + 'px'; };
+  if (t < 3) {
+    setT(t1, 'big', 'Die Sonne<br>wandert.', 330); show(t1, t, .15);
+    setT(t2, 'big sun', 'Jeder Schatten auch.', 590); show(t2, t, 1.0);
+  } else if (t >= 5 && t < 9) {
+    setT(t1, 'big', '12 Karten.', 380); show(t1, t, 5.2);
+    setT(t2, 'mid sun', 'Jede mit eigenem Licht.', 520); show(t2, t, 5.6);
+  } else if (t >= 9 && t < 13) {
+    setT(t1, 'big', '6 Bosse.', 340);  show(t1, t, 9.2);
+    if (t < 11) { setT(t2, 'mid sun', 'Schattenfresser', 480); setT(t3, 'mid', 'frisst deine Schatten.', 556); show(t2, t, 9.4, 10.82); show(t3, t, 9.5, 10.82); }
+    else { setT(t2, 'mid sun', 'Nachtmahr', 480); setT(t3, 'mid', 'macht alles dunkel.', 556); show(t2, t, 11.0); show(t3, t, 11.1); }
+  } else if (t >= 13 && t < 16) {
+    setT(t1, 'big', 'Chaos-Rad.', 360); show(t1, t, 13.2);
+    setT(t2, 'big sun', 'Online-<br>Duelle.', 490); show(t2, t, 14.55);
+  } else {
+    // Logo: Reveal (3-5 s) und Outro (16-20 s)
+    const out = t >= 16, t0 = out ? 16 : 3;
+    logo.style.opacity = 1;
+    logo.style.top = out ? '60px' : '170px';
+    const a = easeOut((t - t0 - .2) / .5);
+    logo.style.transform = `scale(${(out ? .88 : 1) * (.92 + .08 * a)})`;
+    logo.style.transformOrigin = '50% 0';
+    logo.querySelectorAll('.stay,#shady,#lghost').forEach(e => e.style.opacity = a);
+    $('lghost').style.display = 'none';
+    // Schatten der Schrift wandert mit der Sonne
+    const ang = (t - t0) * .9 + .5, L = 18;
+    const sx = Math.cos(ang) * L, sy = Math.abs(Math.sin(ang)) * L + 6;
+    $('shady').style.textShadow = Array.from({ length: 6 }, (_, i) => `${sx * (i + 1) / 6}px ${sy * (i + 1) / 6}px 0 #3F4C6B`).join(',');
+    const l1 = $('l1'), l2 = $('l2'), l3 = $('l3');
+    l1.textContent = out ? '' : 'Bleib im Schatten.';
+    l2.textContent = out ? 'Gratis im Browser. Kein Download.' : '';
+    l3.parentElement.style.display = out ? '' : 'none';
+    l2.style.display = out ? '' : 'none'; l1.style.display = out ? 'none' : '';
+    show(l1, t, 3.55, null, 30); show(l2, t, 16.5, null, 30); show(l3, t, 17.0, null, 30);
+  }
+
+  // Sonnenschein oben rechts dreht langsam mit
+  $('glow').style.transform = `translate(${Math.sin(t * .4) * 60}px, ${Math.cos(t * .4) * 40}px)`;
+
+  // Schatten-Wischer über jedem Szenenwechsel (deckt bei b ganz ab)
+  const w = $('wipe');
+  const b = CUTS.find(x => Math.abs(t - x) <= .28);
+  if (b != null) {
+    const p = easeIO((t - (b - .28)) / .56);
+    w.style.display = '';
+    w.style.transform = `translateX(${-3800 + p * 6400}px) skewX(-20deg)`;
+  } else w.style.display = 'none';
+}
+window.render = render;
+</script>
+</body>
+</html>

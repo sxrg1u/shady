@@ -2,3 +2,9 @@ kippwaage.html
 kippwaggen/
 tools/node_modules/
 tools/out/
+
+# /brag: Zwischenstände (Spielclips, Einzelbilder, Audio)
+brag-output/work/*
+!brag-output/work/*.cjs
+!brag-output/work/*.py
+!brag-output/work/comp.html
